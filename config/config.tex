@@ -1,0 +1,185 @@
+\usepackage[top=2.5cm, bottom=3cm, left=2cm, right=2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx} % For including images
+\usepackage[export]{adjustbox} % For additional image positioning options
+\usepackage{graphicx}
+\usepackage{makecell}
+\usepackage[ddmmyyyy]{datetime}
+
+\usepackage[T1]{fontenc}
+\usepackage{svg}
+%\usepackage[french]{babel}
+\usepackage[utf8]{inputenc}
+%\usepackage[T1]{fontenc}
+%\usepackage{lmodern}
+%\usepackage{babel}
+%\usepackage{amsfonts, amsmath, amsthm, amssymb}
+%\usepackage{latexsym}
+%\usepackage{graphicx}
+%\usepackage{pgf}
+%\usepackage{multicol}
+%\usepackage{eso-pic, xcolor}
+%\usepackage{diagbox}
+%\usepackage{stmaryrd} 
+%\usepackage{alltt}
+%%\usepackage{tikz, tkz-tab}
+%\usepackage[overload]{abraces}
+%\usepackage[justification=centering]{caption}
+%\usepackage{pdfpages}
+%\usepackage{mathtools}
+%\usepackage{appendix}
+%\usepackage{algorithm}
+%\usepackage{algorithmic}
+%\usepackage{graphicx}
+%\usepackage{fullpage}
+%\usepackage{caption}
+%\usepackage{subcaption}
+%\usepackage{lipsum}
+%\usepackage{multicol}
+
+
+
+
+
+%\newtheorem*{propri}{Propriété}
+%\newtheorem{thm}{Théorème}
+%\newtheorem*{cor}{Corollaire}
+
+
+\newcommand{\ds}{\displaystyle}
+\newcommand{\Id}{\mathrm Id}
+\newcommand{\Card}{\mathrm Card}
+\newcommand{\tr}{\mathrm tr}
+\newcommand{\Diag}{\mathrm Diag}
+\newcommand{\N}{\mathbb N}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\K}{\mathbb K}
+\newcommand{\C}{\mathbb C}
+\newcommand{\F}{\mathbb F}
+\newcommand{\E}{\mathbb E}
+\newcommand{\suit}{\hookrightarrow}
+\newcommand{\intent}[2]{\llbracket #1,#2\rrbracket}
+\newcommand{\Vect}[1]{{\mathrm Vect} #1}
+\newcommand{\rg}{\mathrm rg}
+\newcommand{\Ker}{\mathrm Ker}
+\newcommand{\then}{\Longrightarrow}
+\newcommand{\Com}{\mathrm Com}
+\newcommand{\Sp}{\mathrm Sp}
+\renewcommand\Re{\mathrm{Re}}
+\renewcommand\Im{\mathrm{Im}}
+\renewcommand{\det}{\mathrm{det}}
+\renewcommand{\t}{\null ^t\hspace{-1.1pt}\null}
+\renewcommand{\O}{\mathrm{O}}
+\DeclareMathOperator{\ch}{ch}
+\DeclareMathOperator{\sh}{sh}
+\DeclareMathOperator{\argth}{argth}
+\DeclareMathOperator{\argch}{argch}
+\DeclareMathOperator{\cotan}{cotan}
+% Changement de numérotation des paragraphes
+%\renewcommand\thesection{\Roman{section}}
+
+\usepackage{hyperref} %lien 
+\usepackage[french]{babel}
+%\usepackage[english]{babel}
+%\usepackage{biblatex}
+%\addbibresource{sampe.bib}
+%\usepackage[backend=biber, style=numeric]{biblatex}
+%\addbibresource{main.bib}
+
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\pagestyle{fancy}
+% Ajuste la hauteur de l'en-tête pour le logo
+\setlength{\headheight}{1.1cm} % Doit être >= hauteur du logo
+
+\fancyhf{} % Clear all header and footer fields
+\fancyhead[R]{\includegraphics[height=1cm]{logo/logo_uni.png}} % Left header
+\fancyhead[R]{\includegraphics[height=1cm]{logo/logo_uni.png}} % Left header
+%\headsep = 15pt 
+\rfoot{Page \thepage/\pageref{LastPage}}
+%\lfoot{\footnotesize \textbf{\textcolor{red}{CONFIDENTIAL}}\\
+%This document and the information it contains is the property of IRT Saint Exupéry.\\ 
+%It may not be used, reproduced or transmitted to a third party without prior written approval the property.     }
+\renewcommand{\headrulewidth}{0pt} % Remove header rule if desired
+
+\newcommand{\lt}{<}
+\newcommand{\gt}{>}
+
+
+%\usepackage[tikz]{tcolorbox}
+\usepackage[most]{tcolorbox}
+\usepackage{amsthm} % For theorem-like environments
+% Define a custom objectives box
+\newtcolorbox{objectivesbox}{
+    colback=gray!5!white,
+    colframe=gray!75!black,
+    fonttitle=\bfseries,
+    title=Objectives,
+}
+
+% Definition environment
+\newtcbtheorem[number within=section]{definition}{Definition}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    enhanced,
+    boxrule=1pt,
+    arc=4pt,
+    colbacktitle=green!50!black,
+    coltitle=white
+}{def}
+
+\newtcbtheorem[number within=section]{prop}{Proposition}{
+    colback=red!5!white,
+    colframe=red!50!black,
+    fonttitle=\bfseries,
+    enhanced,
+    boxrule=1pt,
+    arc=4pt,
+    colbacktitle=red!50!black,
+    coltitle=white
+}{prop}
+
+
+% Definition environment
+\newtcbtheorem[number within=section]{algorithmm}{Algorithm}{
+    colback=gray!5!white,
+    colframe=gray!50!black,
+    fonttitle=\bfseries,
+    enhanced,
+    boxrule=1pt,
+    arc=4pt,
+    colbacktitle=gray!50!black,
+    coltitle=white
+}{algg}
+
+\usepackage{algpseudocode}
+\usepackage{algorithm}
+%\usepackage[ruled,vlined]{algorithm2e}
+%% Custom algorithm environment
+%
+%\newtcolorbox{algbox}[1][]{
+%    enhanced,
+%    colback=white,
+%    colframe=blue!50!black,
+%    fonttitle=\bfseries,
+%    title=Algorithm,
+%    attach boxed title to top left={xshift=5mm,yshift=-2mm},
+%    boxed title style={colback=blue!50!black},
+%    #1
+%}
+
+
+\usepackage{listings}
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily,
+  keywordstyle=\color{blue},
+  stringstyle=\color{red},
+  commentstyle=\color{gray},
+  showstringspaces=false
+}
+\usepackage{minted}

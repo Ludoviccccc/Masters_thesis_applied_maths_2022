@@ -1,0 +1,922 @@
+\documentclass{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[toc,page]{appendix}
+\usepackage{caption}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\input{config/config.tex}
+
+
+\begin{document}
+\newtheorem*{rps}{Représentation}
+\newtheorem*{lem}{Lemme}
+\newtheorem*{rmq}{Remarque}
+\newtheorem{exo}{Exercice}
+\newtheorem*{sol}{Solution}
+\newtheorem*{exem}{Exemple}
+\newtheorem*{nota}{Notation}
+\newtheorem*{appl}{Application}
+\newtheorem*{rap}{Rappel}
+\newtheorem*{voca}{Vocabulaire}
+
+% ============================================================
+%  PAGE DE TITRE
+% ============================================================
+\begin{titlepage}
+    {\centering
+    \includegraphics[width=0.45\textwidth]{logo/logo_uni.png}
+    \includegraphics[width=0.45\textwidth]{logo/Kantar.png}
+    \par}
+    \vspace{1cm}
+    \rule{.97\textwidth}{1pt}\par
+    {\centering\Huge\bfseries Mémoire de Master -- Méthodes de déploiement pour les équations structurelles \par}
+    \rule{.97\textwidth}{1pt}\par
+    \vspace{1.5cm}
+    \begin{table}[h]
+        \large
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{ll}
+		\textbf{DATE} & 15-09-2022\\
+            \textbf{Supervisor} & David Mermoud -- Statistician Engineer \\
+        \end{tabular}
+    \end{table}
+    \vspace{1.5cm}
+    \begin{table}[h]
+        \large
+        \centering
+        \renewcommand{\arraystretch}{3}
+        \begin{tabular}{|>{\centering\arraybackslash}p{0.3\linewidth}|>{\centering\arraybackslash}p{0.3\linewidth}|>{\centering\arraybackslash}p{0.3\linewidth}|}\hline
+            \textbf{Matar Ludovic} & Université Paris-Cité & Random Modelling master's student \\\hline
+        \end{tabular}
+    \end{table}
+    \vfill
+\end{titlepage}
+
+% ============================================================
+%  REMERCIEMENTS
+% ============================================================
+\newpage
+\begin{tiny}
+\Huge{\textbf{Remerciements}}\vspace{10pt} :\\
+\end{tiny}
+
+J'adresse mes remerciements à l'ensemble de l'équipe Kantar Analytics France. Cette équipe est formidable, j'ai beaucoup apprécié l'accueil chaleureux que j'ai reçu et le départ organisé en ma faveur. Les échanges que j'ai pu avoir avec les membres de l'équipe et ses collaborateurs ont été riches et agréables.\\
+Je remercie aussi David Mermoud qui m'a accompagné pendant tout le déroulé du stage et qui a été mon encadrant.\\
+Je souhaite aussi remercier l'équipe pédagogique du M2MO, notamment pour la qualité de l'enseignement dispensé au cours de l'année scolaire 2021--2022.
+
+% ============================================================
+%  TABLE DES MATIÈRES
+% ============================================================
+\newpage
+\tableofcontents
+\newpage
+
+% ============================================================
+%  INTRODUCTION
+% ============================================================
+\chapter*{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+
+Les modèles d'équations structurelles (\textit{Structural Equation Modeling}, SEM) désignent une famille de modèles linéaires permettant de représenter et de tester des relations de causalité entre variables observées et variables latentes. Très utilisés en psychométrie, en sciences sociales et en marketing, ils offrent une lecture synthétique d'un système complexe sous la forme d'un graphe~: variables observées (rectangles), variables latentes (ellipses) et effets causaux (flèches).
+
+Ce mémoire s'inscrit dans le cadre d'un stage effectué au sein de l'équipe \textbf{Kantar Analytics France}, où les SEM sont mobilisés pour produire des \textit{brand structure analyses}~: des graphes destinés à synthétiser les relations entre variables d'image de marque. L'objectif du stage était double~: (i)~comprendre les fondements théoriques des équations structurelles et (ii)~évaluer la pertinence des méthodes de déploiement disponibles (approches par maximum de vraisemblance, moindres carrés pondérés, PLS) sur un jeu de données réel composé majoritairement de variables binaires.
+
+Le rapport est organisé en deux grandes parties. La \textbf{première partie} présente le cadre théorique~: le contexte de l'entreprise, les différents types de modèles (variables observées, modèles de mesure, régressions structurelles), les indices d'ajustement (AIC, BIC, $\chi^2$, CFI, TLI, RMSEA) et les méthodes d'estimation classiques. La \textbf{seconde partie} est consacrée à la mise en pratique~: après avoir décrit le jeu de données (2\,354 observations, 4 variables continues et 27 variables binaires), nous comparons plusieurs stratégies de modélisation à l'aide de \textbf{lavaan} (R), \textbf{Smart-PLS} et \textbf{$\Omega$nyx}. Les résultats montrent que les approches classiques par maximum de vraisemblance échouent en raison de la non-normalité des données, et que l'approche des moindres carrés diagonaux pondérés (DWLS) offre un compromis raisonnable, tandis que des modèles plus parcimonieux se révèlent mal ajustés. Nous concluons sur les limites des SEM face à des données essentiellement binaires et sur les perspectives d'amélioration.
+
+% ============================================================
+%  PARTIE I — CADRE THÉORIQUE ET CONTEXTE
+% ============================================================
+\part{Cadre théorique et contexte}
+
+% ------------------------------------------------------------
+\chapter{Contexte et problématique}
+% ------------------------------------------------------------
+
+\section{Quelques mots sur Kantar}
+Le groupe Kantar est un institut de sondages et d'études de marché basé à Londres au Royaume-Uni et présent dans de multiples pays dans le monde. En 2019, Kantar a unifié toutes ses sous-sociétés Kantar TNS, Kantar Millward Brown, Kantar Media et Kantar Worldpanel sous le nom de Kantar.\\
+En 2008, la société Taylor Nelson Sofres qui faisait des sondages d'opinion publique (notamment pour les élections) et des études marketing a été acquise par la société WPP et incluse à Kantar. En 2009, les sociétés Kantar TNS et Research International, une société de recherche en marketing, ont fusionné pour former Kantar Analytics. En France, Kantar est installée à Courbevoie dans le 92 et dans le $14^{\text{ème}}$ arrondissement de Paris.
+
+\section{Approche générale}
+\subsection{Brand structure analysis}
+Les \og brand structure analysis \fg{} sont des produits marketing proposés par l'équipe Analytics de Kantar. Ce sont des graphes qui permettent d'étudier les relations de causalité entre des variables choisies. Cela permet aux entreprises d'obtenir une synthèse simplifiée d'un système analysé ou de leur fonctionnement plus généralement. C'est pour cette raison que l'expression \og brand structure analysis \fg{} fait référence aux modèles d'équations structurelles.\\
+
+Grâce à la facilité de lecture de leur représentation par des graphes, les équations structurelles sont utilisées dans de multiples domaines tels que la psychométrie, les ressources humaines, le marketing. Il suffit de connaître des concepts basiques en mathématiques pour lire les graphes d'équations structurelles, et comprendre les influences des variables les unes sur les autres.
+
+\subsection{Logiciels pour les SEM}
+Il existe 3 méthodes pour établir des modèles d'équations structurelles en informatique~:
+\begin{itemize}
+    \item \textbf{Le traitement par lot (batch mode processing)}~: l'utilisateur écrit une syntaxe qui spécifie le modèle, les données et les sorties. Le traitement par lot est utilisé par les utilisateurs qui connaissent un langage de programmation pour les SEM. La syntaxe des SEM peut être sauvegardée dans de simples fichiers textes au format ASCII. Nous verrons par la suite que le traitement par lot présente en quelques points des avantages. Les modules OpenMx et lavaan permettent le traitement par lot sur R.
+    \item \textbf{Interaction avec des templates \og wizard \fg{}}~: les templates construisent automatiquement des modèles et des analyses à partir des données. Un des désavantages des plateformes automatisées est qu'elles encouragent l'utilisation des SEM de manière très désintéressée. Des échecs sont possibles sur des plateformes très ergonomiques.
+    \item \textbf{Affichage des graphes à l'aide d'un éditeur graphique} tel que Onyx, Mplus ou Stata~: quand le diagramme est terminé, l'analyse est exécutée dans l'espace d'interface graphique. Certains logiciels qui calculent des modèles d'équations structurelles proposent des tables de sorties détaillées, des indices de qualité d'ajustement, le degré de liberté, les estimations des variances et covariances calculées et les paramètres intervenant dans les régressions estimées.
+\end{itemize}
+
+\section{Les différents types d'équations structurelles}
+Le terme équations structurelles désigne une famille de modèles linéaires, qui peuvent être vus comme des méthodes d'inférence causale. Les SEM prennent en entrée des séries de questions sur les relations de causalité et des hypothèses basées sur des études empiriques, et renvoient en sortie des approximations numériques et des implications logiques comme par exemple l'indépendance de deux variables.\\
+
+La qualité des sorties des SEM dépend de la validité des idées des chercheurs. L'objectif n'est pas seulement la qualité d'ajustement pour les données mais de tester une théorie en spécifiant un modèle qui représente des prédictions appropriées avec les variables. Si un modèle s'ajuste mal aux données, cela challenge ou démonte une théorie. Par ailleurs, un modèle faux peut bien s'ajuster aux données s'il est spécifié de la manière la plus complexe possible.\\
+
+Les SEM sont des modèles causaux probabilistes, et ne sont pas des modèles de causalité déterministes. Dans le second cas, un changement sur une variable causale dans un modèle n'a de conséquences sur aucune variable de sortie. Dans un modèle causal probabiliste, un tel changement peut aboutir à une modification sur les variables de sortie avec une probabilité strictement inférieure à 1.0.\\
+
+Il est essentiel de saisir la différence entre variables latentes et observées. Les réalisations des variables observées sont directement issues du jeu de données à disposition. Ces variables peuvent être continues ou discrètes. Les variables latentes sont des constructions hypothétiques ou expliquées par des variables observées. On n'observe pas de réalisations pour ces variables car il n'existe en général pas de métrique intrinsèque pour les mesurer. Cependant, pour se faire une idée de ces variables, on utilise des variables observables. C'est en ce point que se distinguent les SEM des régressions multiples.\\
+
+Le terme facteur est parfois utilisé à la place de variable latente, ou même pour désigner un modèle liant uniquement une variable latente et plusieurs variables observées. De plus, les variables observées utilisées pour créer le facteur sont appelées indicateurs. Lors de la création d'un modèle, on peut créer plusieurs facteurs~; par exemple, on peut supposer que les variables $X_1$--$X_3$ forment un facteur. Si le modèle s'ajuste mal aux données, la \og spécification \fg{} est rejetée et on peut recommencer avec d'autres facteurs.
+
+\begin{center}
+    \includegraphics[scale=0.35]{image/image_Ludo.png}
+\end{center}
+
+Il y a un autre type de variables latentes~: il s'agit des résidus associés à des variables observées ou à des facteurs endogènes. Dans le cas des indicateurs, les termes résiduels correspondent à la part de variance non expliquée par le facteur que la variable observée concernée doit mesurer. Les erreurs de variance doivent être estimées étant donné le modèle et les données. Dans les diagrammes, ces variables sont donc souvent représentées de la même manière que les variables latentes.\\
+
+Il n'y a pas de règles pour déterminer à l'avance la taille minimale d'un échantillon~; cela peut dépendre de beaucoup de paramètres, mais il est généralement vrai que les SEM nécessitent de grands échantillons. Les modèles plus complexes avec beaucoup de paramètres nécessitent de grands échantillons, parce qu'ils requièrent plus d'estimations et les programmes ont besoin de beaucoup de données pour estimer avec précision les paramètres. Les analyses dans lesquelles les variables sont toutes continues et normalement distribuées nécessitent moins de paramètres car les relations calculées entre les variables seront linéaires. Pour des variables non continues et des types d'interaction, il faut prendre en compte le type d'algorithmes utilisés pour estimer la taille minimale d'un échantillon.\\
+
+Plusieurs méthodes d'estimation sous-jacentes sont utilisées pour calculer les SEM~; elles sont parfois des méthodes classiques utilisées pour d'autres types d'algorithmes en statistique. Les méthodes sont à utiliser selon les données dont on dispose, car des hypothèses différentes sont faites sur les variables utilisées. Par exemple, l'estimation par maximum de vraisemblance fait l'hypothèse que les variables observées sont gaussiennes, et la méthode des moindres carrés pondérés ne fait aucune hypothèse particulière sur les distributions et peut ainsi traiter des variables observées continues ou discrètes. On détaillera un peu plus par la suite quelques algorithmes classiques.\\
+
+Plusieurs types de relations sont possibles entre variables dans les modèles d'équations structurelles~: variable observée à variable observée, variable observée à variable latente, variable latente à variable latente. Définissons les principaux éléments présents dans les modèles d'équations structurelles~:
+
+\begin{definition}{Variables observées}
+Les \textbf{variables observées} sont les variables disponibles directement dans le jeu de données à disposition.
+\end{definition}
+
+\begin{definition}{Variables latentes}
+Les \textbf{variables latentes} sont les variables construites à partir des variables observées car il n'existe (généralement) pas de métrique pour les mesurer.
+\end{definition}
+
+\begin{definition}{Variable exogène}
+Une \textbf{variable exogène} est une variable observée ou latente qui ne dépend (dans le modèle) d'aucune autre variable et qui explique une autre variable.
+\end{definition}
+
+\begin{definition}{Variable endogène}
+Une \textbf{variable endogène} est une variable \og dépendante \fg{}, observée ou latente~; une autre variable a un effet sur celle-ci.
+\end{definition}
+
+\begin{definition}{Effet causal direct et hypothétique}
+Un \textbf{effet causal direct et hypothétique} est un effet direct sur une variable endogène représenté par une flèche.
+\end{definition}
+
+\begin{rps}
+\hspace{20pt}\\Les \textbf{variables observées} sont représentées par des carrés ou des rectangles sur les diagrammes.\\
+Les \textbf{variables latentes} sont représentées par des cercles ou des ellipses sur les diagrammes.\\
+Les \textbf{covariances entre variables endogènes} sont représentées par des flèches courbées à deux têtes.
+\end{rps}
+
+Il existe trois catégories de modèles dont les particularités sont définies par les types de relations~:
+\begin{enumerate}
+    \item \textbf{Modèle de variables observées}~: modèle spécifiant uniquement des variables observées exogènes ou endogènes.
+    \item \textbf{Modèles de mesures ou analyses factorielles confirmatoires (CFA)}~: modèle spécifiant la relation entre des variables latentes et plusieurs variables observées. Les relations de régression entre variables latentes ne sont pas autorisées.
+    \item \textbf{Modèle de régressions structurelles}~: modèle qui spécifie des relations entre variables exogènes et endogènes, ces variables pouvant être observées ou latentes.
+\end{enumerate}
+
+% ------------------------------------------------------------
+\chapter{Graphes récursifs et non-récursifs}
+% ------------------------------------------------------------
+
+Les équations structurelles peuvent être rangées dans deux catégories~: les modèles récursifs et les modèles non-récursifs. Les modèles récursifs sont les plus simples et ont deux particularités~: les variances résiduelles sont non corrélées et tous les effets causaux sont unidirectionnels. Les modèles non-récursifs ont des boucles causales rétroactives ou des variances résiduelles corrélées. Ces boucles peuvent être directes si, par exemple, les variables $Y_1$ et $Y_2$ sont spécifiées comme étant des causes directes l'une de l'autre, ou indirectes. Les boucles rétroactives indirectes impliquent au moins trois variables connectées par effets directs, et la variable de départ a donc un effet indirect sur elle-même. \cite{kline}\\
+
+Les hypothèses d'un modèle récursif simplifient les besoins pour l'établir et amoindrissent les chances qu'un problème technique ne survienne pendant les calculs, mais créent une restriction car on ne peut pas avoir de boucles récursives ou des résidus corrélés. Il est plus difficile de vérifier qu'un modèle non-récursif est identifié, car des conditions supplémentaires doivent être vérifiées.\\
+
+Les modèles non-récursifs peuvent impliquer des relations directes à double sens, ce qui est rare pour des phénomènes temporels. De plus, on choisit de ne pas modéliser des relations indirectes à double sens, et ainsi de ne considérer que des modèles récursifs.
+
+% ------------------------------------------------------------
+\chapter{Modèles de variables observées}
+% ------------------------------------------------------------
+
+Les modèles de variables observées sont les plus simples parmi les équations structurelles. Ces modèles sont essentiels pour comprendre les types de modèles plus compliqués car ils en sont les fondements. En général, les modèles sont calculés par maximum de vraisemblance, et non par la méthode des moindres carrés.
+
+\section{Régression simple}
+Lorsqu'il y a une seule variable endogène expliquée par une seule variable explicative, il s'agit simplement d'un cas de régression.
+
+\section{Régression multiple}
+Le but est d'étudier la relation de détermination d'une variable endogène $Y$ par $k$ variables explicatives $X_1, \dots, X_k$~:
+\[
+Y = \alpha + \gamma_1 X_1 + \dots + \gamma_k X_k + \epsilon
+\]
+avec $\alpha \in \R$ et $\gamma_i \in \R$ ($1 \leq i \leq k$) des coefficients de régression. Le terme $\epsilon$ suit une loi normale centrée.
+
+\section{Régression multivariée}
+Pour ce type de modèle, on étudie la relation de détermination de plusieurs variables endogènes $Y_1, \dots, Y_k$ par $\ell$ variables explicatives $X_1, \dots, X_\ell$~:
+\[
+y = \alpha + \Gamma x + \zeta
+\]
+avec~:
+\begin{itemize}
+    \item $y$ un vecteur de variables endogènes~;
+    \item $x$ un vecteur de variables exogènes~;
+    \item $\alpha \in \R^k$ un vecteur d'intercepts~;
+    \item $\Gamma \in \mathcal{M}_{k \times \ell}(\R)$ une matrice de coefficients de régression~;
+    \item le terme de résidu $\zeta$ suit une distribution normale multivariée centrée.
+\end{itemize}
+
+\begin{center}
+    \includegraphics[scale=0.4]{image/mult1.png}
+\end{center}
+
+Il peut sembler qu'ici plusieurs régressions sont faites~; cependant, procéder à une régression multivariée n'est pas équivalent à procéder à plusieurs régressions séparément. Les résidus des variables endogènes sont indépendants lorsque plusieurs régressions sont faites. Dans les équations multivariées, les covariances des résidus des variables endogènes et exogènes peuvent être modélisées dans des matrices $\Phi$ et $\Psi$.
+
+\section{Path analysis}
+La régression multivariée n'est qu'une version plus spécifique de l'analyse de chemin où seulement les variables exogènes peuvent expliquer les variables endogènes. Si l'on souhaite que des variables endogènes soient expliquées par d'autres variables endogènes, il est nécessaire d'ajouter une autre matrice pour spécifier les nouveaux coefficients de régression correspondants. Nous ajoutons donc la matrice $B$ qui spécifie les relations entre variables endogènes~:
+\[
+y = \alpha + \Gamma x + B y + \zeta
+\]
+avec~:
+\begin{itemize}
+    \item $y$ un vecteur de variables endogènes~;
+    \item $x$ un vecteur de variables exogènes~;
+    \item $\alpha \in \R^k$ un vecteur d'intercepts~;
+    \item $B \in \mathcal{M}_{k \times k}(\R)$ une matrice de coefficients de régression pour spécifier les relations entre variables endogènes ($I_k - B$ est inversible)~;
+    \item $\Gamma \in \mathcal{M}_{k \times \ell}(\R)$ une matrice de coefficients de régression~;
+    \item le terme de résidu $\zeta$ suit une distribution normale multivariée centrée.
+\end{itemize}
+
+\begin{center}
+    \includegraphics[scale=0.4]{image/path.png}
+\end{center}
+
+\section{Les cinq étapes}
+Pour faire un modèle, il convient de procéder dans un ordre communément utilisé. Il existe cinq étapes principales pour établir les modèles.
+
+\paragraph{Étape 1.} Spécifier le modèle.
+
+\paragraph{Étape 2.} Déterminer si le modèle est identifié~; s'il ne l'est pas, refaire l'étape 1. Il s'agit d'avoir un degré de liberté positif ou nul et que tous les paramètres soient identifiés, sans quoi il n'est pas possible d'obtenir une solution au problème d'estimation des paramètres. Il est préférable de faire cette étape juste après ou en même temps que la spécification du modèle, car si un modèle n'est pas identifié, il doit être re-spécifié.\\
+
+Grâce à leurs caractéristiques particulières, les modèles structurels récursifs et les modèles récursifs de variables observées sont identifiés. Cependant, cette propriété ne concerne pas les parties modèles de mesure dans les modèles de régressions structurelles.\\
+
+L'identification individuelle des paramètres est une facette importante de l'identification. Il s'agit de déterminer si chaque paramètre libre peut être exprimé comme une fonction unique d'éléments de la matrice de variance-covariance de la population observée. Ce n'est pas un problème empirique mais un problème théorique qui peut être résolu par calcul à la main avant d'avoir collecté les données.\\
+
+On rappelle que le degré de liberté est le nombre d'informations nécessaires pour obtenir une solution unique au problème. Chaque paramètre peut être fixé à une valeur choisie ou libre d'être estimé, ce qui peut être utile. Fixer un paramètre dans un modèle peut permettre de gagner 1 degré de liberté et ainsi rendre le modèle identifié.
+
+\paragraph{Étape 3.} Sélectionner des mesures, collecter et préparer les données.\\
+
+La méthode d'estimation par défaut dans les SEM suppose que le vecteur des variables observées est un vecteur gaussien, ce qui implique que toutes les variables considérées individuellement suivent une loi normale. Il n'est pas simple de manipuler des lois jointes et donc d'évaluer le caractère gaussien. Il existe des tests mathématiques pour détecter la violation d'une distribution gaussienne~; cependant, il n'est pas aisé de manipuler de tels tests. De légers écarts par rapport à la normalité multivariée pourraient devenir importants lorsque l'on analyse de grands échantillons. Il existe néanmoins des mesures qui permettent de rejeter l'hypothèse de normalité pour des variables unidimensionnelles. L'indicateur d'asymétrie est un paramètre de forme qui correspond à la mesure de l'asymétrie de la distribution uni-modale d'une variable aléatoire réelle. Un coefficient d'asymétrie positif indique une distribution décalée à gauche de la médiane et une queue de distribution étalée vers la droite~; un coefficient négatif indique une distribution décalée à droite de la médiane et une queue étalée vers la gauche~; un coefficient nul indique une distribution symétrique. Le kurtosis est un paramètre de forme qui mesure l'aplatissement de la distribution uni-modale d'une variable réelle. Un kurtosis positif indique une queue de distribution plus lourde et un maximum plus grand par rapport à une distribution normale de même variance~; un kurtosis négatif indique le contraire~; un kurtosis nul indique une distribution avec un même maximum qu'une distribution normale de même variance et des queues similaires. Les valeurs du kurtosis et du coefficient d'asymétrie permettent de procéder à une transformation des données d'entrée lorsque l'on a affaire à des données continues et que l'on souhaite s'approcher des distributions normales.
+
+\paragraph{Étape 4.} Évaluer la qualité d'ajustement du modèle avec les indices d'ajustement~; si la qualité du modèle n'est pas satisfaisante, spécifier de nouveau le modèle uniquement si cela est justifiable et raisonnable. Dans le cas échéant, reporter directement les résultats. Si la qualité d'ajustement du modèle est satisfaisante, interpréter les paramètres et reporter directement les résultats.
+
+\paragraph{Étape 5.} Re-spécifier le modèle si ce dernier ne convient pas, et s'assurer qu'il reste identifié.
+
+\section{Transformations}
+Décrivons quelques transformations possibles évoquées à l'étape de préparation des données \cite{kline}.\\
+
+Une approche pour traiter les données continues qui n'ont pas une distribution normale est de procéder à des transformations pour les rendre plus normalement distribuées. On évalue les variables continues avec les paramètres de forme précédemment définis, et selon les valeurs de ces paramètres on établit des transformations.\\
+
+Avant d'appliquer de telles transformations, on doit s'assurer que cela est raisonnable. Certaines variables peuvent avoir des distributions connues en amont qui ne sont pas gaussiennes. Dans ce cas, appliquer des transformations dans le but de rendre ces variables normalement distribuées peut altérer le modèle. Dans ce cas, il est possible d'appliquer d'autres méthodes qui ne font pas d'hypothèse sur la distribution des données. On doit savoir si la grandeur des données pour une variable est importante pour quantifier ses relations avec les autres variables~; en effet, avec une transformation, on perd la grandeur initiale des données.\\
+
+On choisit de décrire 3 types de transformations possibles pour rendre davantage normalement distribuées les données.
+\begin{enumerate}
+    \item Si l'indicateur d'asymétrie est positif. Avant d'appliquer une telle transformation, on ajoute une constante qui fera que la plus petite valeur est 1. Une transformation consiste à appliquer la fonction racine carrée aux valeurs~; ceci permet de réduire les écarts entre les grandes valeurs davantage que les écarts entre les petites valeurs. Les transformations logarithmiques sont aussi de telles options. Si l'on souhaite traiter des variables avec de grandes valeurs, on peut par exemple appliquer une fonction logarithme en base 10. La fonction inverse peut aussi avoir de tels effets, seulement elle est décroissante et doit porter une attention particulière~: il faut considérer l'opposé de la variable (multiplier les valeurs de la variable considérée par $-1$) puis ajouter une constante pour que le minimum des valeurs prises soit 1, avant d'appliquer la fonction inverse.
+    \item Si l'indicateur d'asymétrie est négatif, on peut aussi appliquer les mêmes transformations~; il faudra d'abord multiplier les valeurs prises par la variable par $-1$, ensuite ajouter une constante pour que la plus petite valeur prise soit 1, avant d'appliquer la transformation. Enfin, il faut re-multiplier par $-1$ pour rétablir le bon ordre dans les données.
+    \item La fonction racine cubique, la puissance 3 et le sinus peuvent aussi aider lorsque l'on a un kurtosis négatif.
+\end{enumerate}
+Dans la suite, on utilisera quelques-unes de ces approches pour établir des modèles.
+
+% ------------------------------------------------------------
+\chapter{Modèles de mesure (CFA) et régressions structurelles}
+% ------------------------------------------------------------
+
+En modélisation des variables latentes, on suppose que les variances entre nos variables d'intérêt sont toutes dues au fait que quelque chose d'autre est la cause de ces variables. Ainsi, toutes les relations entre ces variables sont simplement dues aux variations de cette autre chose, qui peut être modélisée par une variable latente.\\
+
+Remplacer un ensemble de plusieurs variables observées avec leurs covariances par une variable latente qui a un effet sur chaque variable de cet ensemble permet d'avoir moins de paramètres et de gagner en degrés de liberté.\\
+
+Un modèle de mesure est un modèle de régression multivariée où le prédicteur est une variable latente endogène ou exogène. Le modèle est défini tel que~:
+\[
+x = \tau_x + \Lambda_x \xi + \delta
+\]
+avec~:
+\begin{itemize}
+    \item $x$ un vecteur d'indicateurs (variables observées)~;
+    \item $\tau_x$ un vecteur d'intercepts~;
+    \item $\Lambda_x$ une matrice de taille $m \times p$ dont les coefficients de charge correspondent aux variables latentes exogènes~;
+    \item $\xi \in \R^n$ un vecteur de $n$ variables latentes~;
+    \item $\delta \in \R^q$ un vecteur de résidus pour les indicateurs.
+\end{itemize}
+
+Les liens entre la variable latente et les variables observées sont appelés coefficients de charge (\textit{factor loading}). Il s'agit d'un modèle d'analyse factorielle exogène car la variable latente n'est pas prédite par une autre variable latente. Dans ce type de configuration, les variables observées permettent de mesurer la variable latente~; la variable latente se manifeste par chacune de ces variables. On fait l'hypothèse que les variables observées sont causées en partie par la variable latente. Chaque variable observée a une part qui est expliquée par la variable latente, et ce qui n'est pas expliqué est exprimé par les variances et covariances des résidus. Certaines variables observées donnent plus d'information sur la variable latente que d'autres, et ont donc des coefficients de charge plus élevés.
+
+\begin{center}
+    \includegraphics[scale=0.4]{image/cfa.png}
+\end{center}
+
+Ici, les variables latentes ($\xi$) n'ont pas de variances résiduelles car elles sont exogènes. Cependant, les variables $x$ ont des variances résiduelles $\theta_\delta$ car elles sont expliquées par les variables latentes exogènes.
+
+\section{Identification}
+Pour gagner un degré de liberté et pour qu'un tel modèle soit identifié, il convient de fixer un coefficient de charge à 1 ou de fixer les variances des variables latentes à 1 et d'estimer librement les coefficients de charge. D'après la formule vue plus tôt qui définit un modèle de mesure, on a~:
+\[
+\mathrm{Var}(X) := \Sigma = \Lambda \Psi \Lambda^t + \Theta.
+\]
+Supposons un modèle tel que celui vu ci-dessus avec trois variables observées et une variable latente~; il convient d'utiliser exclusivement l'une de ces deux techniques pour que le modèle soit identifié.
+
+\begin{center}
+    \includegraphics[scale=0.3]{image/identif1.png}
+
+    \smallskip
+    Ici, on fixe le premier coefficient de charge pour $x_1$ à 1.
+\end{center}
+
+\begin{center}
+    \includegraphics[scale=0.3]{image/identif2.png}
+
+    \smallskip
+    Ici, on fixe la variance de la variable $\xi$ à 1.
+\end{center}
+
+En choisissant l'une des deux techniques, le modèle est parfaitement identifié. Il y a 10 paramètres dans le modèle~; dans le premier cas, un coefficient de charge est fixé à 1 et trois covariances résiduelles sont fixées à 0. Il y a donc $10 - (3 + 1) = 6$ paramètres libres. Dans le second cas, la variance de $\xi$ est fixée à 1 ainsi que les trois variances résiduelles, et il y a aussi 6 paramètres libres.\\
+
+Le modèle contient trois variables observées, et ainsi le nombre d'observations est $3(3+1)/2 = 6$. Le degré de liberté est donc nul et le modèle est parfaitement identifié~:
+\[
+df = \text{nombre d'observations} - \text{nombre de paramètres libres} = 6 - 6 = 0.
+\]
+
+Supposons le même modèle en retirant la variable observée $x_3$. Il y aurait donc en tout 6 paramètres~: la variance de la variable latente, deux coefficients de charge pour $x_1$ et $x_2$, et trois variances/covariances résiduelles pour $x_1$ et $x_2$. Si l'on procède comme précédemment en fixant seulement la covariance de $x_1$ et $x_2$ et un coefficient de charge ou la variance de la variable latente, il y a alors 4 paramètres libres. Cependant, le nombre d'observations est cette fois-ci plus petit que le nombre de paramètres libres~: $\frac{2(2+1)}{2} = 3$. Le modèle est alors sous-identifié. Il convient alors de rajouter une variable observée ou de fixer un autre paramètre. Une solution est alors de fixer 3 paramètres~: la variance de la variable latente $\xi$ à 1, un coefficient de charge à 1, et la covariance de $x_1$ et $x_2$ à 0. On a alors $df = 0$ car il y a 3 paramètres libres et le nombre d'observations est 3.\\
+
+Dans le cas où la variable latente est endogène, il s'agit d'un modèle d'analyse factorielle endogène. Dans un tel modèle, on renomme la variable latente $\eta$~; les variables observées sont renommées $y$ pour symboliser le fait qu'elles sont rattachées à une variable endogène. Les modèles d'analyse factorielle endogène sont définis comme suit~:
+\[
+y = \tau_y + \Lambda_y \eta + \epsilon
+\]
+avec~:
+\begin{itemize}
+    \item $y$ un vecteur de $p$ indicateurs~;
+    \item $\tau_y \in \R^p$ un vecteur d'intercepts~;
+    \item $\eta$ un vecteur de $m$ variables latentes~;
+    \item $\Lambda_y$ une matrice de taille $m \times p$ dont les coefficients de charge correspondent aux variables latentes endogènes~;
+    \item $\epsilon$ un vecteur de $p$ résidus correspondant aux variables observées $y$.
+\end{itemize}
+La différence principale est que la variable latente est endogène~: elle dépend d'une autre variable latente. De plus, on note que la variable latente a cette fois-ci une variance résiduelle. L'analyse factorielle endogène est donc un modèle théorique qui ne se calcule que dans le contexte d'une régression structurelle.
+
+\section{Modèles de régression structurelle}
+Nous avons vu les types de modèles qui sont nécessaires pour aborder les régressions structurelles. Les modèles de régression structurelle mélangent les modèles de mesure et les modèles structurels (c'est-à-dire les modèles théoriques qui modélisent les relations entre variables latentes).\\
+
+Les modèles de régression structurelle permettent de modéliser les effets entre variables latentes qui sont alors endogènes ou exogènes. Comme pour les CFA, les variables latentes sont créées par les indicateurs avec des coefficients de charge, et les variances et covariances peuvent être modélisées. Les modèles de régression structurelle peuvent être vus comme des assemblages de plusieurs modèles de mesure qui communiquent par les relations de régression entre les variables latentes exogènes ou endogènes.\\
+
+Les modèles de régression structurelle sont définis par trois équations~:
+\[
+\begin{cases}
+y = \tau_y + \Lambda_y \eta + \epsilon \\
+x = \tau_x + \Lambda_x \xi + \delta \\
+\eta = \alpha + B \eta + \Gamma \xi + \zeta
+\end{cases}
+\]
+avec~:
+\begin{itemize}
+    \item $\Lambda_y$ une matrice de taille $p \times m$ dont les coefficients de charge correspondent aux variables latentes endogènes~;
+    \item $\Lambda_x$ une matrice de taille $q \times n$ dont les coefficients de charge correspondent aux variables latentes exogènes~;
+    \item $\eta$ un vecteur de $m$ variables latentes endogènes~;
+    \item $\xi \in \R^n$ un vecteur de $n$ variables latentes exogènes~;
+    \item $\epsilon$ un vecteur de $p$ résidus correspondant aux variables observées $y$~;
+    \item $\delta$ un vecteur de $q$ résidus correspondant aux variables observées $x$~;
+    \item $\tau_y \in \R^p$ un vecteur d'intercepts pour les indicateurs $y$~;
+    \item $\tau_x \in \R^q$ un vecteur d'intercepts pour les indicateurs $x$~;
+    \item $\alpha$ un vecteur de $m$ intercepts~;
+    \item $B$ une matrice de coefficients de régression de taille $m \times m$ modélisant les effets entre variables latentes endogènes~;
+    \item $\Gamma$ une matrice de coefficients de régression de taille $m \times n$ modélisant les effets des variables exogènes sur les variables endogènes~;
+    \item $\zeta$ un vecteur de $m$ résidus correspondant aux variables latentes endogènes $\eta$.
+\end{itemize}
+
+\paragraph{Identification.} Vérifier qu'un modèle de régression structurelle est identifié se fait en plusieurs étapes, en analysant chaque partie du modèle~: la partie structurelle et la partie modèle de mesure. Il faut que toutes les parties du modèle soient identifiées pour que le modèle le soit. Il convient donc de s'assurer que les parties de mesure sont identifiées avant d'évaluer la partie structurelle. L'identification d'un modèle de régression structurelle se fait donc en deux étapes. Un modèle de régression structurelle est identifié si les deux conditions suivantes sont vérifiées~:
+\begin{enumerate}
+    \item la partie mesure du modèle, évaluée seule, est identifiée~;
+    \item la partie structurelle du modèle est identifiée (direct pour un modèle récursif). Des règles suffisantes existent pour les modèles non-récursifs~; elles sont les mêmes que pour les modèles de variables observées.
+\end{enumerate}
+
+% ------------------------------------------------------------
+\chapter{Évaluation de la qualité d'ajustement}
+% ------------------------------------------------------------
+
+Les hypothèses des modèles structurels stipulent que le vecteur $(X_1, \dots, X_k)$ constitué des variables observées $X_i$ ($1 \leq i \leq k$) suit une loi normale multidimensionnelle. Par ailleurs, pour les modèles d'équations structurelles, il est possible de calculer la log-vraisemblance des variables observées. C'est ainsi que, pour évaluer les modèles, on peut calculer des critères tels que l'AIC et le BIC. Ces critères seront utiles pour discriminer lorsque l'on hésite entre plusieurs modèles.
+
+\section{Critères AIC et BIC}
+\begin{definition}{Critère AIC}
+Pour un modèle avec un nombre de paramètres $k$ et une vraisemblance $L$, on note son critère AIC~:
+\[
+\mathrm{AIC} := 2k - \ln(L).
+\]
+Considérons l'ensemble des modèles paramétriques possibles. Le modèle choisi par le critère AIC est celui qui minimise la formule ci-dessus.
+\end{definition}
+Ce critère considère le compromis entre la complexité du modèle et sa qualité d'ajustement. Autrement dit, le choix consiste à ne pas avoir un trop grand nombre de paramètres utilisés et à avoir une vraisemblance des données assez grande. Pour éviter le sur-ajustement aux données, on pénalise le nombre de paramètres utilisés avec la constante de régularisation $2k$.
+
+\begin{definition}{Critère BIC}
+Pour un modèle avec un nombre de paramètres $k$, $N$ la taille de l'échantillon et une vraisemblance $L$, on note son critère BIC~:
+\[
+\mathrm{BIC} := \ln(N) k - 2\ln(L).
+\]
+Considérons l'ensemble des modèles paramétriques possibles. Le modèle choisi par le critère BIC est celui qui minimise la formule ci-dessus.
+\end{definition}
+Pour ce critère, on pénalise davantage le nombre de paramètres utilisés que pour le critère AIC.
+
+\section{Le degré de liberté}
+Il existe d'autres indices propres aux équations structurelles pour évaluer leur qualité. Il faut d'abord introduire les notions de modèles saturés et de modèles d'indépendance.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[scale=0.35]{image/df.png}
+    \caption{Capture d'écran, [SEM Basics 06 -- Path Modeling -- Latent Variable Modeling pt.2]}
+\end{figure}
+
+Le modèle de gauche est un modèle saturé. C'est théoriquement le modèle qui s'adapte le mieux aux données. Dans un modèle saturé, toutes les covariances possibles sont modélisées. Bien qu'il soit précis, ce modèle devient rapidement compliqué avec le nombre de variables présentes.\\
+
+Le modèle de droite est appelé modèle d'indépendance. Il est supposé qu'il n'y a aucune relation entre les variables dans le jeu de données. Ce modèle n'est pas très désirable malgré sa parcimonie.\\
+
+La complexité d'un modèle peut être en quelque sorte mesurée par le nombre de paramètres que le modèle doit estimer. Pour qu'une solution au modèle puisse être trouvée, ce nombre doit rester majoré par le nombre d'observations, qui est un nombre différent de la taille de l'échantillon des données utilisées.
+
+\begin{definition}{Nombre d'observations}
+Le \textbf{nombre d'observations} est défini par le nombre d'entrées dans la partie diagonale inférieure de la matrice de variance-covariance du modèle, c'est-à-dire la matrice de variance-covariance du vecteur formé par les variables observées présentes dans le modèle. Si $v$ est le nombre de variables observées dans le modèle, le nombre d'observations, $n$, est donné par~:
+\[
+n = \frac{v(v+1)}{2}.
+\]
+\end{definition}
+
+En toute généralité, le degré de liberté pour les modèles est calculé de la manière suivante~:
+\begin{definition}{Degré de liberté}
+On appelle \textbf{df} le degré de liberté et
+\[
+df = \text{nombre d'observations} - \text{nombre de paramètres librement estimés}.
+\]
+\end{definition}
+Ce degré correspond au nombre d'informations nécessaires pour déterminer de manière unique une solution au modèle.
+
+\begin{lem}
+Pour un modèle avec un degré de liberté $df$, trois options sont possibles~:
+\begin{itemize}
+    \item \underline{$df < 0$}~: lorsque le degré de liberté est négatif, le modèle est dit sous-identifié~; il n'y a pas assez d'informations pour que le modèle puisse estimer tous les paramètres libres de manière unique. Il est assez probable qu'un algorithme sur ordinateur capable de calculer des SEM échoue.
+\end{itemize}
+Pour qu'une solution soit trouvée, il faut que le degré de liberté soit un nombre positif~:
+\begin{itemize}
+    \item \underline{$df = 0$}~: lorsque le degré de liberté est nul, le modèle est dit exactement identifié ou saturé~; il a le même nombre d'observations que de paramètres libres à estimer. Les modèles avec un degré de liberté nul s'adaptent parfaitement aux données.
+    \item \underline{$df > 0$}~: lorsque le degré de liberté est strictement positif, le modèle est dit sur-identifié~; il a plus d'observations que de paramètres libres. Un degré de liberté strictement positif permet d'avoir de multiples solutions, mais permet aussi d'apporter des modifications comme le rajout de paramètres, avant que le modèle ne soit sous-identifié.
+\end{itemize}
+\end{lem}
+
+Une autre façon de mesurer le degré de liberté est de remplacer le nombre d'observations par $N \times v$, où $N$ est la taille de l'échantillon. Cela permet de calculer le degré de liberté des lois du $\chi^2$ associées aux modèles~:
+\[
+df = N \times v - \text{nombre de paramètres libres}.
+\]
+
+\section{Le test du chi carré, $\chi^2$}
+Pour mesurer l'ajustement d'un modèle, on souhaite mesurer l'écart entre la matrice de variance-covariance des variables observées et la matrice de variance-covariance introduite par le modèle. En pratique, on ne pourra mesurer que l'écart entre la matrice de variance-covariance empirique et la matrice introduite par le modèle, calculée à partir des données de l'échantillon. C'est ce que fait la statistique $T$~: elle teste l'égalité entre ces deux matrices, et elle est donnée par la différence entre la log-vraisemblance du modèle saturé et la log-vraisemblance du modèle proposé~:
+\[
+T = -2\log\left(\frac{L_{\text{proposed}}}{L_{\text{saturated}}}\right) = N F_{ML}.
+\]
+Lorsque $T = 0$, le modèle s'ajuste généralement parfaitement aux données. Une autre façon de voir cette statistique est qu'elle teste la différence d'ajustement entre un modèle donné et n'importe quel modèle non spécifié qui prédirait une matrice de variance-covariance correspondant parfaitement aux données.\\
+
+En supposant des échantillons très grands et sous les hypothèses de normalité multivariée des variables observées, la statistique $T$ suit asymptotiquement une loi du chi carré au degré de liberté égal à celui du modèle.\\
+
+Les valeurs prises par la statistique du chi carré sont souvent trop grandes~; cette statistique a le défaut d'engendrer un test en général trop puissant, qui détecte plus facilement les écarts entre la matrice de variance-covariance des données et la matrice introduite par le modèle à mesure que la taille de l'échantillon est grande.\\
+
+Pour ces raisons, des chercheurs du domaine ont développé d'autres indices pour évaluer l'ajustement des modèles.
+
+\section{Qualité relative des indices d'ajustement}
+\[
+\mathrm{CFI} = \frac{(\chi^2_{\text{proposed}} - df_{\text{proposed}}) - (\chi^2_{\text{ind}} - df_{\text{ind}})}{(\chi^2_{\text{ind}} - df_{\text{ind}})}
+\]
+Il faut deux composantes pour calculer le CFI. La première composante, qui apparaît au numérateur et au dénominateur, est $\chi^2_{\text{ind}} - df_{\text{ind}}$, où $\chi^2_{\text{ind}}$ est issue du test entre le modèle d'indépendance et le modèle saturé. La seconde composante, $\chi^2_{\text{pro}} - df_{\text{pro}}$, est issue du test entre le modèle proposé et le modèle saturé. Cette statistique compare l'écart entre le modèle proposé et le modèle saturé avec l'écart entre le modèle d'indépendance et le modèle saturé. Si ces écarts sont égaux, l'indice CFI est nul~; ainsi le pire ajustement possible est indiqué par un indice CFI nul. Cependant, si le modèle proposé est proche du modèle saturé en termes de matrice de variance-covariance, alors $\chi^2_{\text{pro}} - df_{\text{pro}}$ tend vers zéro et l'indice CFI tend vers 1. Ainsi, on souhaite que le CFI soit aussi proche que possible de 1. En pratique, des CFI au-dessus de 0.9 sont considérés comme des mesures d'ajustement adéquates.
+
+\[
+\mathrm{TLI} = \frac{(\chi^2_{\text{proposed}}/df_{\text{proposed}}) - (\chi^2_{\text{ind}}/df_{\text{ind}})}{(\chi^2_{\text{ind}}/df_{\text{ind}}) - 1}
+\]
+L'indice de Tucker-Lewis (TLI) est un autre indice d'ajustement considéré comme très similaire au CFI. Au lieu de soustraire, on divise la statistique de test du chi deux entre le modèle d'indépendance et le modèle saturé par le degré de liberté, et on fait de même pour la statistique de test entre le modèle proposé et le modèle saturé.
+
+\section{Indices absolus d'ajustement}
+\[
+\mathrm{RMSEA} = \sqrt{\frac{\chi^2_{\text{proposed}} - df_{\text{proposed}}}{df_{\text{proposed}}(N-1)}}.
+\]
+RMSEA~: l'erreur quadratique moyenne d'approximation (\textit{Root Mean Square Error of Approximation}) est calculée en utilisant $N$, la taille de l'échantillon, et la statistique du chi deux entre le modèle proposé et le modèle saturé. Plus la statistique est petite par rapport à $df \cdot N$, plus le RMSEA est petit. De plus, plus la statistique devient proche de $df \cdot N$, plus le RMSEA devient proche de 1. En pratique, si le RMSEA est inférieur à 0.05, cela indique un bon ajustement~; un RMSEA entre 0.05 et 0.08 indique une qualité d'ajustement raisonnable.
+
+% ------------------------------------------------------------
+\chapter{Méthodes d'estimation}
+% ------------------------------------------------------------
+
+Pour lancer les calculs d'un modèle sur ordinateur, il convient de choisir l'algorithme en fonction des types de données exploitées. Les algorithmes les plus classiques font l'hypothèse que le vecteur dont les composantes sont les variables observées est un vecteur gaussien.
+
+\section{Méthode par maximum de vraisemblance}
+La méthode de base pour estimer un modèle d'équations structurelles est de minimiser une fonction communément appelée \og discrepancy function \fg{}, qui change d'expression selon les méthodes déployées. L'idée est d'essayer de minimiser l'écart entre la matrice variance-covariance observée $S$ et la matrice variance-covariance impliquée par le modèle $\Sigma$.\\
+
+Pour rendre plus simples les calculs à venir, rassemblons les variables observées exogènes et endogènes dans un vecteur $y$ de dimension $p$, puis les variables latentes dans un vecteur $\eta$ de dimension $m$. On suppose que le vecteur $y$ suit une loi normale multidimensionnelle de matrice de variance-covariance $\Sigma$ et d'espérance $\eta$ (au sens du vecteur de moyennes). La partie mesure du modèle peut regrouper plusieurs modèles de mesure et s'écrit de la façon suivante~:
+\[
+y = \nu + \Lambda \eta + \epsilon
+\]
+avec~:
+\begin{itemize}
+    \item $y$ un vecteur de $p$ variables observées~;
+    \item $\nu$ un vecteur de $p$ intercepts~;
+    \item $\Lambda$ une matrice de taille $p \times m$ de coefficients de régression~;
+    \item $\eta$ un vecteur de $m$ variables latentes~;
+    \item $\epsilon$ un vecteur centré de $p$ résidus correspondant aux variables observées $y$.
+\end{itemize}
+
+La partie structurelle du modèle s'écrit de la façon suivante~:
+\[
+\eta = \alpha + B \eta + \zeta
+\]
+avec~:
+\begin{itemize}
+    \item $\alpha$ un vecteur d'intercepts~;
+    \item $B$ une matrice de taille $m \times m$ de coefficients de régression telle que $I_m - B$ soit inversible~;
+    \item $\zeta$ un vecteur centré de $m$ résidus.
+\end{itemize}
+
+On peut exprimer la variance et l'espérance de $y$ et $\eta$~:
+
+\begin{prop}{Égalités importantes}
+A.~$\E[\eta] = (I_m - B)^{-1}\alpha$.\\
+$\mathrm{Var}(\eta) = (I_m - B)^{-1} \Psi ((I_m - B)^{-1})^t$.\\
+$\E[y] = \nu + \Lambda (I_m - B)^{-1}\alpha$, \quad
+$\mathrm{Var}(y) = \Lambda (I_m - B)^{-1} \Psi ((I_m - B)^{-1})^t \Lambda^t + \Theta$, \\
+avec $\Psi := \mathrm{Var}(\zeta)$ et $\Theta := \mathrm{Var}(\epsilon)$.
+\end{prop}
+
+\begin{proof}
+Montrons tout d'abord les égalités pour $\eta$. On a~:
+\[
+\eta = \alpha + B\eta + \zeta
+\iff \eta(I_m - B) = \alpha + \zeta
+\iff \eta = (I_m - B)^{-1}(\alpha + \zeta).
+\]
+Par linéarité, on a $\E[\eta] = (I_m - B)^{-1}\alpha$ car on a supposé $\zeta$ centré.
+\[
+\mathrm{Var}(\eta) = \mathrm{Var}\big((I_m - B)^{-1}(\alpha + \zeta)\big)
+= (I_m - B)^{-1}\mathrm{Var}(\alpha + \zeta)\big((I_m - B)^{-1}\big)^t
+= (I_m - B)^{-1}\Psi\big((I_m - B)^{-1}\big)^t
+\]
+car $\alpha$ est déterministe.\\
+
+Montrons à présent les égalités pour $y$. On a montré que $\eta = (I_m - B)^{-1}(\alpha + \zeta)$ et, par définition, $y = \nu + \Lambda \eta + \epsilon$, donc
+\[
+y = \nu + \Lambda\big[(I_m - B)^{-1}(\alpha + \zeta)\big] + \epsilon.
+\]
+D'où~:
+\[
+\E[y] = \E\Big[\nu + \Lambda\big((I_m - B)^{-1}(\alpha + \zeta)\big) + \epsilon\Big]
+= \nu + \Lambda (I_m - B)^{-1}\alpha,
+\]
+car $\zeta$ et $\epsilon$ sont supposés centrés.\\
+
+En utilisant la définition de $y$, on a $\mathrm{Var}(y) = \mathrm{Var}(\nu + \Lambda\eta + \epsilon)$. Par indépendance de $\eta$ et $\epsilon$, on a~:
+\[
+\mathrm{Var}(y) = \mathrm{Var}(\nu) + \mathrm{Var}(\Lambda\eta) + \mathrm{Var}(\epsilon)
+= \Lambda\,\mathrm{Var}(\eta)\Lambda^t + \mathrm{Var}(\epsilon)
+= \Lambda (I_m - B)^{-1}\Psi\big((I_m - B)^{-1}\big)^t\Lambda^t + \Theta,
+\]
+avec les notations de la proposition.
+\end{proof}
+
+Soit $\theta$ l'ensemble des paramètres du modèle regroupés tels que~:
+\[
+\theta = \big(\mu(\theta), \mathrm{vech}\,\Sigma(\theta)\big),
+\]
+où $\mathrm{vech}$ est un opérateur qui regroupe terme à terme les éléments de la partie diagonale inférieure de $\Sigma$ dans un vecteur de dimension $\frac{p(p+1)}{2}$.\\
+
+Avec les hypothèses de normalité, en définissant $N$ comme la taille de l'échantillon, nous pouvons désormais déduire l'expression de la log-vraisemblance du modèle~:
+\[
+\log L(Y \mid \theta) = -\frac{Np}{2}\ln(2\pi) - \frac{N}{2}\ln|\Sigma(\theta)| - \frac{1}{2}\sum_{i=1}^N (y_i - \mu(\theta))^t \Sigma(\theta)^{-1}(y_i - \mu(\theta)).
+\]
+Sous l'hypothèse qu'aucune donnée n'est manquante, on peut écrire cette fonction de log-vraisemblance sous la forme suivante~:
+\[
+\log L(Y \mid \theta) = -\frac{Np}{2}\ln(2\pi) - \frac{N}{2}\ln|\Sigma(\theta)| - \frac{N}{2}\mathrm{tr}\big[S\Sigma(\theta)^{-1}\big] - \frac{N}{2}(\bar y - \mu(\theta))^t \Sigma(\theta)^{-1}(\bar y - \mu(\theta)),
+\]
+avec~:
+\begin{itemize}
+    \item $S$ la matrice de variance-covariance empirique non biaisée du modèle~;
+    \item $\bar y$ le vecteur de moyenne empirique de $y$ sur les $N$ observations.
+\end{itemize}
+
+Dans le modèle saturé, on suppose que le vecteur de paramètres $\theta^0 = (\bar y^t, \mathrm{vech}[S]^t)^t$, car le modèle saturé est celui qui s'approche le plus de la matrice variance-covariance observée avec la matrice $\Sigma$ qu'il implique. Ceci implique $\Sigma(\theta) = S$ et $\mu(\theta) = \bar y$, donc $\mathrm{tr}[\Sigma(\theta)^{-1}S] = p$ et $\bar y - \mu(\theta) = 0$. Ainsi, la log-vraisemblance du modèle saturé calculée avec la formule ci-dessus vaut~:
+\[
+\log L_{\text{saturated}} = -\frac{Np}{2}\ln(2\pi) - \frac{N}{2}\ln|S| - \frac{N}{2}p.
+\]
+Maintenant, nous pouvons calculer le logarithme népérien de la statistique du rapport de vraisemblance du test d'hypothèse nulle $(\mu(\theta), \Sigma(\theta)) = (\bar y, S)$ contre l'hypothèse alternative $(\mu(\theta), \Sigma(\theta)) \neq (\bar y, S)$~:
+\[
+\ln(T_N) = \log L(Y \mid \theta) - \log L_{\text{saturated}}.
+\]
+On est dans le cadre d'un modèle paramétrique régulier dominé par une mesure de Lebesgue multidimensionnelle. Dans ce cadre, on montre qu'on a la convergence en loi suivante~:
+\[
+-2T_N \xrightarrow{L} \chi^2(\dim\Theta_1 - \dim\Theta_0),
+\]
+où $\Theta_0 = \{(\bar y, S)\}$ et $\Theta_1 = \{(\bar y, S)\}^C$.\\
+
+On souhaite que la statistique $T_N$ soit assez grande pour que l'hypothèse nulle soit conservée, car la zone de rejet du test est de la forme $]-\infty ; K]$. Il convient donc de vouloir minimiser le rapport $-2\log(T_N)$ par décroissance du logarithme népérien. Minimiser ce rapport revient à maximiser la vraisemblance du modèle proposé, car la vraisemblance du modèle saturé ne dépend pas du vecteur $\theta$.
+
+\begin{definition}{Fonction d'écart}
+On définit ainsi la \textbf{fonction d'écart} (\textit{discrepancy function})
+\[
+F_{ML} := \frac{\ln(T_N)}{N}.
+\]
+\end{definition}
+Sous l'hypothèse que le modèle saturé approxime parfaitement l'espérance du vecteur $y$, on a $\mu(\theta) = \bar y$, et ainsi~:
+\[
+F_{ML} = \ln|\Sigma| - \ln|S| + \mathrm{tr}[S\Sigma^{-1}] - p,
+\]
+avec pour rappel~:
+\begin{itemize}
+    \item $\Sigma$ la matrice de variance-covariance prédite par le modèle~;
+    \item $p$ le nombre de variables observées dans le modèle~;
+    \item $S$ la matrice de variance-covariance empirique non biaisée du modèle.
+\end{itemize}
+En pratique, cette fonction sera minimisée avec un algorithme d'optimisation de descente de gradient tel que Newton--Raphson ou par d'autres choix adéquats.
+
+\section{Approche des moindres carrés pondérés}
+Nous allons décrire une autre approche \og traditionnelle \fg{} pour l'estimation des modèles structurels. Cette approche peut être utilisée pour des données binaires, catégorielles et continues. Cette méthode fait appel à l'approche des moindres carrés pondérés. Avec les variables catégorielles, cette approche permet de ne pas augmenter la complexité de l'estimation avec le nombre d'effets dans le modèle (Skrondal, Rabe-Hesketh \& Pickles, 2004).\\
+
+On peut également voir cette fonction d'écart d'une autre manière, en la considérant comme une somme pondérée des différences entre les éléments. Les matrices $\Sigma$ et $S$ sont ici remplacées par les vecteurs $s$ et $\sigma$. Il faudra déterminer un vecteur $\sigma$ qui minimise ce critère~:
+\[
+F_{WLS} = (s - \sigma) W^{-1} (s - \sigma)^t,
+\]
+avec~:
+\begin{itemize}
+    \item $s$ un vecteur de taille $\frac{p(p+1)}{2}$ contenant les éléments uniques de $S$~;
+    \item $\sigma$ un vecteur de taille $\frac{p(p+1)}{2}$ contenant les éléments uniques de $\Sigma$~;
+    \item $W$ une matrice de taille $p \times p$ choisie avec précaution.
+\end{itemize}
+Il y a différentes manières intéressantes de pondérer les différences entre la matrice observée et la matrice prédite par le modèle~: les moindres carrés généralisés, les estimateurs libres de distribution asymptotiques (AGLS, ADF, WLS), et les moindres carrés pondérés diagonaux (DWLS). Ces deux dernières méthodes sont utiles lorsqu'on a un jeu de données à distributions non normales, en particulier lorsque les données sont catégorielles et que l'échantillon est grand.\\
+
+La matrice de pondération permet de se rapprocher de manière homogène de la matrice $S$ de variance avec la matrice $\Sigma$ impliquée par le modèle. Lorsqu'on choisit la matrice identité pour la matrice $W$, l'expression $F_{WLS}$ devient la somme des carrés des erreurs résiduelles. Cependant, les éléments de la matrice de variance-covariance $S$ calculée à partir des données ne sont pas tous à la même échelle. À travers les échantillons, la variance des éléments de variances et covariances observés dans $S$ sera proportionnelle à leur échelle, et il en sera donc de même pour les résidus lorsque l'on cherchera à les estimer.\\
+
+On pourrait choisir la matrice $W_{ML}$ obtenue à partir de la matrice $\Sigma$ calculée par maximum de vraisemblance, ou une matrice $W_{GLS}$ obtenue par moindres carrés généralisés à partir de la matrice $S$. Un des problèmes avec cela est que l'on estime une \og grande matrice \fg{} à partir d'une \og petite matrice \fg{}. Un autre problème est que les données sont supposées être gaussiennes multivariées et qu'il n'y a pas de kurtosis significatif. Si le kurtosis n'est pas nul, les estimations produites avec la matrice $W_{ML}$ seront biaisées.\\
+
+Une alternative est de déterminer la matrice asymptotique de covariance des corrélations polychoriques $\Gamma$. On choisira donc $W_{WLS} = \Gamma$. La variable $s$ contiendra encore les éléments de la matrice de corrélation empirique $S$. Il s'agit en fait d'obtenir la pondération $W_{WLS}$ par la méthode pour distributions asymptotiques et distributions libres (ADF).\\
+
+Il faudra cependant beaucoup de données pour obtenir une matrice stable, car il faut beaucoup d'informations pour déterminer le kurtosis. De plus, inverser une telle matrice (carrée de taille $\frac{p(p+1)}{2}$ quand il y a $p$ variables observées) demande un grand temps de calcul pour ne pas forcément aboutir. Une alternative est de considérer une matrice de pondération $W_{DWLS}$ diagonale, calculée en prenant simplement les éléments diagonaux de la matrice $W_{WLS}$. En pratique, dans les échantillons petits, la méthode DWLS fonctionne beaucoup mieux que la méthode WLS. Cette méthode est donc très utilisée lorsque les données sont catégorielles et que les échantillons sont petits.
+
+\section{Démarches classiques pour les logiciels}
+Donnons un point de vue plus général des méthodes de calcul utilisées par les logiciels lorsqu'on manipule des données catégorielles ou non normales.
+
+\paragraph{Étape 1.} Soit $y_i$ une variable observée. On considère $y_i$ comme l'observation d'une variable normale centrée réduite $y_i^*$. Si la variable $y_i$ est discrète, la variable latente $y_i^*$ est définie par une suite finie de seuils telle que~:
+\[
+y_i = k \iff \tau_k \leq y_i^* \leq \tau_{k+1},
+\]
+où $k = 0, 1, \dots, K-1$ représentent les $K$ modalités de la variable $y_i$, et $-\infty = \tau_0 < \tau_1 < \dots < \tau_{K-1} < \tau_K = \infty$ sont les paramètres de seuil. Pour ce faire, on peut prendre la fonction de répartition empirique de la variable évaluée en chaque point de données, et appliquer ensuite la fonction quantile de la loi normale à chaque probabilité obtenue. Lorsque la variable concernée est expliquée par d'autres variables observées exogènes, on peut montrer qu'il convient d'obtenir des seuils par une régression probit. Le calcul de ces seuils permettra notamment celui des corrélations polychoriques.
+
+\paragraph{Étape 2.} Estimer les corrélations qui seront contenues dans $S$ et le vecteur $s$. Selon les couples de données en jeu, ces corrélations seront dites~:
+\begin{itemize}
+    \item \textbf{tétrachorique} (binaire--binaire)~;
+    \item \textbf{polychorique} (catégorielle--catégorielle)~;
+    \item \textbf{polysériale} (catégorielle--numérique)~;
+    \item \textbf{bisériale} (binaire--numérique)~;
+    \item \textbf{de Pearson} (numérique--numérique).
+\end{itemize}
+
+\paragraph{Étape 3.} Minimiser la fonction d'écart~:
+\[
+F_{WLS} = (s - \sigma) W_{DWLS}^{-1} (s - \sigma)^t.
+\]
+Le vecteur $s$ contient les seuils et les corrélations polychoriques et tétrachoriques. $W$ est une matrice asymptotique des covariances des corrélations polychoriques.\\
+
+Quelques alternatives à cette étape peuvent être proposées~:
+\begin{itemize}
+    \item \textbf{Estimateur WLS}~: la matrice de pondération complète est calculée~;
+    \item \textbf{Estimateur DWLS}~: seule la diagonale de $W$ est calculée, et les résultats sont meilleurs pour de petits échantillons que pour l'estimateur WLS~;
+    \item \textbf{Estimateur ULS}~: la matrice $W$ est remplacée par la matrice identité.
+\end{itemize}
+
+Il y a plusieurs approches possibles pour le calcul des erreurs standards pour l'estimation des paramètres~:
+\begin{itemize}
+    \item l'approche dite \og classique \fg{}, basée sur la matrice d'information~;
+    \item l'approche dite \og robuste \fg{}, pour laquelle les valeurs des coefficients obtenues sont identiques à celles de l'approche précédente mais les erreurs obtenues sont plus stables~;
+    \item la méthode \og bootstrap \fg{}.
+\end{itemize}
+La méthode WLSMV utilisée dans plusieurs logiciels regroupe l'utilisation de la méthode DWLS, des calculs \og robustes \fg{} d'erreurs, et permet des calculs de tests sur les variances et intercepts.
+
+% ============================================================
+%  PARTIE II — APPLICATION PRATIQUE
+% ============================================================
+\part{Application pratique}
+
+% ------------------------------------------------------------
+\chapter{Présentation du jeu de données}
+% ------------------------------------------------------------
+
+Étant donné que les algorithmes présentés dans la partie précédente sont très fastidieux à implémenter, nous proposons d'utiliser pendant mon stage les algorithmes déjà implémentés dans des logiciels de programmation.
+
+\section{La librairie lavaan de R et précautions prises}
+La librairie \og lavaan \fg{} proposée sur le répertoire CRAN de R permet aux chercheurs de réaliser gratuitement des calculs de modèles statistiques à plusieurs variables tels que des modèles de variables observées, des modèles de mesure et des équations de régression structurelle. La première version de ce modèle a été développée par Yves Rosseel et publiée en 2012, un chercheur dans le département de science des données de l'Université de Gand. La librairie est encore développée aujourd'hui. La programmation des modèles se fait en traitement par lot~: l'utilisateur spécifie le modèle en l'écrivant, ainsi que les données d'entrée et les sorties.
+
+\subsection{Avantage du traitement par lot}
+Il peut être compliqué d'établir un modèle avec de nombreuses variables et relations avec un éditeur graphique. En pratique, l'écran de l'utilisateur peut se remplir trop rapidement et il peut devenir difficile de lire les relations. De plus, spécifier un modèle où les données viennent de plusieurs jeux de données peut être difficile puisque, selon les éditeurs, il faut naviguer entre plusieurs fenêtres. Il est plus simple d'annoter des commentaires pour garder des traces des précédents modèles ou corrections à venir, contrairement aux éditeurs graphiques.
+
+\subsection{Spécification}
+Introduisons les notations nécessaires pour spécifier la syntaxe des relations dans le modèle~:
+\begin{nota}
+$y \sim x_1 + x_2 + x_3$~: le symbole $\sim$ est utilisé pour la prédiction d'une variable endogène $y$ par d'autres variables exogènes $x_1$, $x_2$ et $x_3$. Le symbole \og 1 \fg{} devant les variables signifie la modélisation d'un intercept, ce qui est facultatif.\\
+$y =\!\!\sim 1*x_1 + x_2 + x_3$~: le symbole $=\!\sim$ est utilisé pour la création de facteurs à partir d'indicateurs. Le symbole \og 1* \fg{} permet de fixer à 1 la valeur du coefficient de charge entre $y$ et $x_1$. On pourra aussi utiliser le symbole \og NA* \fg{} pour rendre libre l'estimation du paramètre, ce qui permet d'annuler le fait que la valeur soit fixée par défaut par lavaan.\\
+$y \sim\sim x$~: le symbole $\sim\sim$ est utilisé pour représenter une relation de covariance entre deux variables $x$ et $y$, quitte à être utilisé pour la variance ($x \sim\sim x$).
+\end{nota}
+
+\section{Description du dataset}
+Nous utilisons un jeu de données déjà utilisé par l'entreprise pour réaliser un graphe avec un autre logiciel. Les données sont issues d'un sondage portant sur l'image d'une grande marque de café vis-à-vis de ses clients. Il contient 2354 observations, avec 4 variables continues et 27 variables binaires.\\
+
+Les variables continues sont~:
+\begin{itemize}
+    \item \texttt{Power\_Index}
+    \item \texttt{Salience}
+    \item \texttt{Diffenrence}
+    \item \texttt{Meaningful}
+\end{itemize}
+
+Il est ici souhaité que la variable cible \texttt{Power\_index} soit expliquée par les trois variables \texttt{Salience}, \texttt{Meaningful} et \texttt{Diffenrence} présentes dans le dataset, et que ces dernières soient expliquées par des facteurs. L'équipe de Kantar Analytics divise son travail et suggère d'utiliser des facteurs établis au préalable par d'autres personnes. Les facteurs sont composés des variables binaires (0 ou 1) et de relevés d'indices qui correspondent à des variables continues.\\
+
+Les équations structurelles nécessitent beaucoup de données pour donner des résultats stables, et le nombre d'observations est ici donc satisfaisant. Le fait que la partie structurelle du modèle soit imposée peut présenter un net désavantage pour la validation du modèle si les données d'ajustement ne se révèlent pas satisfaisantes. Le fait que la majorité des données à disposition soient binaires peut lui aussi constituer un inconvénient. Les données sont donc les observations de distributions discrètes à deux atomes. Ces lois, si elles existent, ne peuvent donc être que des lois de Bernoulli. Il n'y a relativement pas beaucoup d'informations qui peuvent aider à traduire les relations de causalité entre les variables. De plus, les variables peuvent présenter des colinéarités extrêmes entre elles. Il sera donc probable de rencontrer des matrices de Pearson calculées qui ne soient pas définies positives.\\
+
+Les variables catégorielles sont~:
+\begin{itemize}
+    \item \texttt{CAT1\_Accompanying\_my\_breakfast}
+    \item \texttt{CAT2\_Helping\_me\_start\_my\_day}
+    \item \texttt{CAT3\_Keeping\_my\_energy\_up\_throughout\_the\_day}
+    \item \texttt{CAT4\_A\_coffee\_to\_end\_my\_meal\_with}
+    \item \texttt{CAT5\_For\_any\_moment\_of\_the\_day\_and\_occasion}
+    \item \texttt{CAT6\_A\_me\_time\_moment\_to\_take\_a\_break\_or\_to\_disconnect}
+    \item \texttt{CAT7\_A\_break\_at\_work\_to\_socialize\_with\_colleagues}
+    \item \texttt{CAT8\_A\_moment\_to\_share\_and\_connect\_with\_family\_or\_friends}
+    \item \texttt{CAT9\_An\_indulgent\_pleasurable\_routine}
+    \item \texttt{CAT10\_A\_special\_treat\_for\_a\_special\_occasion}
+    \item \texttt{CAT11\_For\_cold\_and\_refreshing\_coffee\_moments}
+    \item \texttt{IM1\_Are\_quick\_and\_easy\_to\_prepare}
+    \item \texttt{IM2\_Offer\_superior\_taste}
+    \item \texttt{IM3\_Offer\_superior\_coffee\_quality}
+    \item \texttt{IM4\_Are\_my\_preferred\_choice\_for\_breakfast}
+    \item \texttt{IM5\_Offer\_a\_wide\_variety\_of\_coffee\_blends\_and\_flavours}
+    \item \texttt{IM6\_Enable\_me\_to\_personalize\_my\_coffee}
+    \item \texttt{IM7\_Offer\_diverse\_coffee\_origins\_from\_around\_the\_world}
+    \item \texttt{IM8\_Bring\_a\_coffee\_shop\_experience\_to\_my\_home}
+    \item \texttt{IM9\_Are\_easy\_to\_find\_and\_purchase}
+    \item \texttt{IM10\_Are\_trustworthy}
+    \item \texttt{IM11\_Act\_to\_limit\_their\_environmental\_waste\_impact}
+    \item \texttt{IM12\_Are\_respectful\_of\_local\_farming\_communities}
+    \item \texttt{IM13\_Make\_me\_feel\_special\_or\_valued}
+    \item \texttt{IM14\_Are\_always\_bringing\_innovations\_to\_the\_market}
+    \item \texttt{IM15\_Make\_me\_discover\_new\_ways\_to\_enjoy\_coffee}
+    \item \texttt{IM16\_Are\_attractive\_and\_stylish}
+\end{itemize}
+
+Les facteurs imposés sont les suivants~:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Cluster} & \textbf{Indicateurs} & \textbf{Thème} \\ \hline
+cluster1  & IMAGE\_2, IMAGE\_3, IMAGE\_5, IMAGE\_7 & Coffee authority \\ \hline
+cluster2  & IMAGE\_6, IMAGE\_8                     & Expérience \\ \hline
+cluster3  & IMAGE\_10, IMAGE\_11, IMAGE\_12        & Force for good \\ \hline
+cluster4  & IMAGE\_13, IMAGE\_16                   & Desirability \\ \hline
+cluster5  & IMAGE\_14, IMAGE\_15                   & Innovation \\ \hline
+cluster6  & IMAGE\_1, IMAGE\_9                     & Convenience \\ \hline
+cluster7  & CAT\_1, CAT\_2, IMAGE\_4               & Morning \\ \hline
+cluster8  & CAT\_3, CAT\_5, CAT\_4                 & Moment \\ \hline
+cluster9  & CAT\_6, CAT\_7, CAT\_8                 & Time off and connect \\ \hline
+cluster10 & CAT\_9, CAT\_10                        & Indulgence \\ \hline
+cluster11 & CAT\_11                                & Cold \\ \hline
+\end{tabular}
+\end{center}
+
+% ------------------------------------------------------------
+\chapter{Démarche de modélisation et identification}
+% ------------------------------------------------------------
+
+\section{Spécification et identification}
+Pour s'assurer que le modèle soit identifié, vérifions un par un que tous les facteurs (les modèles de mesure) sont identifiés. Comme dit précédemment, il convient de fixer à 1 l'un des coefficients de charge et/ou qu'il y ait plus de trois variables par facteur pour qu'il y ait plus de données d'informations que de paramètres libres à estimer et que le modèle soit identifiable.\\
+
+On fait de même pour la partie structurelle du modèle~; cependant, ici les variables \texttt{Salience}, \texttt{Meaningful} et \texttt{Diffenrence} sont observées et devront toutes être expliquées par d'autres variables. On décide donc de les assimiler à des facteurs en introduisant les facteurs \texttt{Saliencef}, \texttt{Meaningfulf} et \texttt{Differrencef}, qui seront donc manifestés par leurs variables observées respectives. On fixe les résidus de ces variables observées à 0 et le facteur de charge à 1, car on suppose qu'elles ont une relation déterministe avec leur facteur.\\
+
+On s'assure que le modèle structurel soit identifié lui aussi. Le modèle sera donc spécifié de la sorte, quitte à être re-spécifié à plusieurs reprises si la qualité d'ajustement n'est pas satisfaisante. Les symboles permettent de lire directement le modèle proposé dans le code. On organise en plusieurs parties, selon les facteurs des variables continues, les variances et résidus, les modèles de mesure avec les variables binaires, puis les relations de régression entre les variables latentes. On obtient finalement le modèle suivant en travaillant avec la librairie lavaan.
+
+% ------------------------------------------------------------
+\chapter{Résultats avec lavaan}
+% ------------------------------------------------------------
+
+\section{Préparation des données et sélection d'indices de qualité d'ajustement}
+Pour chaque variable continue sur $\R$, j'ai regardé l'histogramme des données, puis j'ai centré et réduit les variables pour réaliser un graphe quantiles contre quantiles avec la loi normale centrée réduite. Malgré la forme de \og cloche \fg{}, il semble qu'aucune de ces distributions ne soit normale.
+
+\begin{center}
+    \includegraphics[scale=0.45]{image/hist_qqplot.png}
+\end{center}
+
+La colonne de gauche correspond à la variable \texttt{Power Index} et celle de droite à la variable \texttt{Salience}. La ligne du haut correspond aux histogrammes de ces variables. La ligne du bas correspond aux graphes quantiles contre quantiles de ces variables (préalablement centrées et réduites) avec des lois normales standards.\\
+
+Pour confirmer cette conjecture, nous effectuons des tests de Kolmogorov--Smirnov à deux distributions sur les quatre variables continues observées. L'hypothèse nulle est donc que la variable considérée, centrée et réduite, suit une loi normale standard.
+
+\begin{verbatim}
+> ks.test(dat1[[2]], 'pnorm')
+    One-sample Kolmogorov-Smirnov test
+data:  dat1[[2]]
+D = 0.039555, p-value = 0.001148
+alternative hypothesis: two-sided
+\end{verbatim}
+
+Le test ci-dessus vient confirmer mon hypothèse. La variable $D$ correspond à la statistique de test de la variable \texttt{Power Index}. La p-value est inférieure à 0.05 et on rejette l'hypothèse nulle avec une probabilité de se tromper inférieure à 0.05. Relativement aux autres variables, la variable \texttt{Power} peut sembler bien plus proche d'une loi normale au regard de l'histogramme et du graphe quantiles contre quantiles. Il n'est donc pas surprenant que l'hypothèse alternative soit choisie par le test pour toutes les autres variables. Pour cette raison, et du fait que la majorité des variables sont binaires, les hypothèses de l'approche classique du maximum de vraisemblance ne sont pas respectées. Cette approche n'a donc jamais fonctionné lors de mes tentatives. Pour cette raison, nous proposons l'approche des moindres carrés \og diagonaux \fg{}.\\
+
+Considérons les mesures RMSEA, SRMR, TLI et CFI pour évaluer mon modèle. Même si toutes les variables ne sont pas continues ou normales, les algorithmes utilisés dans lavaan et Mplus prennent en compte l'entrée des variables binaires, même au niveau du calcul des indices d'ajustement relatifs \cite{xia_yang}. Même si, dans la pratique, les données continues ne sont presque jamais normalement distribuées, les critères CFI et TLI sont tout de même utilisés et considérés comme des indicateurs pertinents.
+
+\section{Discussion des résultats obtenus sur lavaan}
+Nous parvenons au modèle $m_1$ montré plus bas. De nombreux modèles ont échoué en raison de la structure du modèle à construire et de la faible quantité d'informations à tirer des variables binaires. Pour le modèle spécifié $m_1$, on utilise l'approche des moindres carrés pondérés \og diagonale \fg{} et on obtient les résultats ci-dessous pour les indices de qualité d'ajustement.\\
+
+L'erreur quadratique moyenne d'approximation se situe entre 0.05 et 0.08, ce qui indique une qualité d'ajustement raisonnable. L'erreur SRMR est inférieure à 0.097, ce qui n'est pas un très bon résultat. Les indices relatifs de qualité d'ajustement indiquent un bon ajustement, car on a $\mathrm{CFI}, \mathrm{TLI} \geq 0.90$.\\
+
+Les proportions de variance des variables endogènes expliquées ne sont pas satisfaisantes au regard des valeurs des $R^2$ explicatifs données en sortie. En effet, la variance de la variable cible \texttt{Power Indexf} n'est expliquée qu'à hauteur de $37\%$. De plus, les variances des variables \texttt{Diffenrencef} et \texttt{Meaningfulf} sont expliquées à seulement $1.9\%$ et $5.8\%$.
+
+\begin{verbatim}
+R-Square:
+                   Estimate
+    Saliencef        0.156
+    Diffenrencef     0.019
+    Power indexf     0.372
+    Meaningfulf      0.058
+\end{verbatim}
+
+\begin{center}
+    \includegraphics[scale=0.6]{image/mod1.png}
+\end{center}
+
+\begin{center}
+    \includegraphics[scale=0.6]{image/code1.png}
+\end{center}
+
+Les p-values calculées sont toutes égales à zéro~; donc, pour chaque coefficient estimé, on rejette l'hypothèse nulle du test bilatéral. Les erreurs standards estimées à partir de la méthode de rééchantillonnage \og bootstrap \fg{} sont petites, donc il n'y a pas de problème à ce niveau. On observe que la variable \texttt{Saliencef} a le plus de poids sur la variable cible \texttt{PowerIndex}, et que le poids des variables \texttt{Meaningfulf} et \texttt{Diffenrencef} sur la variable cible est relativement moyen.\\
+
+La modélisation des variances entre ces quatre derniers facteurs et les autres facteurs non présents dans les relations de régression permet aussi d'apporter de la précision à l'estimation. Ce qui me pousse à considérer un autre modèle $m_2$, pour lequel je ne modélise pas les facteurs qui ne sont pas présents dans les relations de régression.
+
+\begin{center}
+    \includegraphics[scale=0.6]{image/regressions.png}
+\end{center}
+
+Le modèle $m_2$ ci-dessus ne donne pas des résultats satisfaisants, car la qualité d'ajustement est faible~: $\mathrm{CFI} = 0.143$, $\mathrm{TLI} = 0.115$, $\mathrm{RMSEA} = 0.253$ et $\mathrm{SRMR} = 0.386$. Je rejette donc le modèle sans re-spécification.
+
+% ------------------------------------------------------------
+\chapter{Comparaison avec Smart-PLS et $\Omega$nyx}
+% ------------------------------------------------------------
+
+\section{Smart-PLS}
+Smart-PLS est un logiciel sur lequel travaillent les équipes de Kantar pour réaliser des équations structurelles. Les algorithmes utilisés ne sont pas communs à ceux décrits ici. L'approche PLS est beaucoup moins répandue. Le terme \og PLS \fg{} vient de l'expression \textit{Partial Least Squares}. Il ne s'agit pas d'une analyse par la structure de covariance. Par ailleurs, il n'y a pas de résidus modélisés par variables latentes. L'approche repose sur une formulation de la causalité par l'espérance conditionnelle. Ainsi, les approches PLS axent sur la qualité des prédictions plutôt que sur la qualité d'ajustement. L'algorithme se fait à partir de multiples projections et rappelle, pour quelques points communs, l'analyse en composantes principales. L'approche \textit{discriminant analysis PLS} est capable de traiter des variables catégorielles.\\
+
+Après avoir normalisé les variables continues, le modèle sera calculable une fois que chaque variable latente aura au moins une connexion avec une autre. Les liens entre les variables latentes sont des relations de régression. Nous établissons séparément le sous-modèle structurel du modèle et le sous-modèle de mesure.
+
+\begin{center}
+    \includegraphics[width=.4\linewidth]{image/file.png}
+\end{center}
+
+J'établis les mêmes liens qui apparaissent dans le modèle $m_1$ fait sur R avec lavaan.
+
+\begin{center}
+    \includegraphics[width=.4\linewidth]{image/modele.png}
+\end{center}
+
+Comme dans le modèle $m_1$ de lavaan, le modèle présent parvient à détecter que la variable \texttt{Saliencef} a le plus fort lien de causalité sur la variable cible \texttt{PowerIndex}. De plus, les variables \texttt{Meaningfulf} et \texttt{Diffenrence} semblent avoir des effets non négligeables sur la variable \texttt{PowerIndex}. Cependant, on remarquera que les liens semblent prendre des valeurs très dispersées.
+
+\section{Équations structurelles avec $\Omega$nyx}
+$\Omega$nyx est un éditeur graphique gratuit qui permet de concevoir des équations structurelles. Ce logiciel permet d'estimer des modèles par méthode de maximum de vraisemblance ou par moindres carrés. Les indices de qualité d'ajustement et les erreurs d'approximation peuvent être obtenus. Il permet de plus d'exporter le code correspondant au modèle implémenté dans les formats des librairies lavaan et OpenMx sur R, et des logiciels RAM et LISREL.\\
+
+Le logiciel permet d'implémenter aisément des modèles de variables observées. Nous testons le modèle structurel imposé. Ci-dessous, on remarque que c'est toujours la variable \texttt{Salience} qui a l'effet le plus important sur la variable \texttt{PowerIndex}. Le résumé obtenu par $\Omega$nyx permet d'observer que les statistiques TLI, CFI, RMSEA et SRMR viennent infirmer le modèle obtenu au regard de leurs valeurs. En effet, les valeurs $\mathrm{TLI} = 0.515$, $\mathrm{CFI} = 0.758$, $\mathrm{SRMR} = 0.241$ et $\mathrm{RMSEA} = 0.417$ ne sont pas raisonnables. De plus, les variables concernées ne vérifient pas les hypothèses de gaussianité, et les résultats ci-dessus peuvent ne pas être fiables.
+
+\begin{center}
+    \includegraphics[width=.5\linewidth]{image/Onyx.png}
+\end{center}
+
+% ------------------------------------------------------------
+\chapter{Discussion et conclusion}
+% ------------------------------------------------------------
+
+Nous pouvons conclure que les approches classiques d'équations structurelles ne devraient pas être encouragées avec un échantillon contenant un trop grand nombre de données binaires. En perspective, il serait cependant intéressant de traiter des variables catégorielles qui prennent plus de modalités.
+
+% ============================================================
+%  BIBLIOGRAPHIE
+% ============================================================
+\newpage
+\begin{thebibliography}{9}
+
+\bibitem{rynkiewicz} Joseph Rynkiewicz, \og Statistiques, cours MAEF \fg{}, Université Paris 1 Panthéon-Sorbonne.
+
+\bibitem{rosseel_lik} Yves Rosseel, \og Evaluating the Observed Log-Likelihood Function in Two-Level Structural Equation Modeling with Missing Data: From Formulas to R Code \fg{}, IACR ePrint 2011/506, 2011.
+
+\bibitem{xia_yang} Yan Xia \& Yanyun Yang, \og RMSEA, CFI, and TLI in structural equation modeling with ordered categorical data: The story they tell depends on the estimation methods \fg{}, publié en ligne le 4 juin 2018.
+
+\bibitem{lin} Johnny Lin, Ph.D., \og Introduction to Structural Equation Modeling (SEM) in R with lavaan \fg{}, OARC/IDRE, Statistical Consulting, The University of California, 2021.
+
+\bibitem{rosseel_cat} Yves Rosseel, \og Structural Equation Modeling with categorical variables \fg{}, Department of Data Analysis, Ghent University.
+
+\bibitem{kline} Kline, R. B. (2016). \og Principles and practice of structural equation modeling \fg{} (4\textsuperscript{e} édition), Guilford Publications.
+
+\bibitem{greenacre} Zerrin A\c{S}AN GREENACRE \& Cengiz GAZELO\u{G}LU, \og Comparison of weighted least squares and robust estimation in structural equation modeling of ordinal categorical data with larger sample sizes \fg{}, Cumhuriyet Science Journal, 2020.
+
+\bibitem{openmx_tv} OpenMx TV, \og SEM Basics 06 -- Path Modeling -- Latent Variable Modeling pt.2 \fg{}.
+
+\end{thebibliography}
+
+% ============================================================
+%  ANNEXES
+% ============================================================
+\newpage
+\begin{appendices}
+
+\chapter{Descriptif de l'échantillon}
+\begin{center}
+    \includegraphics[width=.7\linewidth]{image/resume.png}
+\end{center}
+
+\chapter{Modèle $m_2$}
+\section{Spécification du modèle}
+\includegraphics[scale=0.75]{image/mod2.png}
+
+\newpage
+\section{Indices de qualité d'ajustement de $m_2$}
+\includegraphics[scale=0.75]{image/ajustmod2.png}
+
+\end{appendices}
+
+\end{document}
